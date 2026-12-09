@@ -53,7 +53,7 @@ canvas{
   gap:8px;
 }
 .meter-box{
-  background:rgba(16,32,52,.8);
+  background:rgba(16,32,52,.82);
   border:2px solid #fff;
   border-radius:999px;
   padding:5px 12px;
@@ -66,7 +66,7 @@ canvas{
   box-shadow:0 4px 12px rgba(0,0,0,.28);
 }
 .bar-track{
-  width:88px;
+  width:84px;
   height:12px;
   background:rgba(255,255,255,.22);
   border-radius:999px;
@@ -191,10 +191,16 @@ canvas{
 </div>
 
 <script>
-const TABLE_SCENE_CANDIDATES = [
+const SCENE_CANDIDATES = [
+  './scene.png',
   './152BF360-BCAB-44F7-8629-011394C3D566_2.png',
-  './152BF360-BCAB-44F7-8629-011394C3D566.png',
-  './table_scene.png'
+  './152BF360-BCAB-44F7-8629-011394C3D566.png'
+];
+
+const PORTRAIT_CANDIDATES = [
+  './arkasha.png',
+  './0A6ABEF9-C517-410A-B31B-1C22E9E3A72D_3.png',
+  './85344828-310F-4175-AB43-D2FBC4763072.png'
 ];
 
 const canvas = document.getElementById('c');
@@ -209,15 +215,19 @@ const fridgeDrawer = document.getElementById('fridgeDrawer');
 const foodGrid = document.getElementById('foodGrid');
 
 let sceneImg = null;
-function loadTableScene(idx = 0) {
-  if (idx >= TABLE_SCENE_CANDIDATES.length) return;
+let portraitImg = null;
+
+function loadImageList(list, onReady, idx = 0) {
+  if (idx >= list.length) return;
   const img = new Image();
   img.crossOrigin = 'anonymous';
-  img.onload = () => { sceneImg = img; };
-  img.onerror = () => loadTableScene(idx + 1);
-  img.src = TABLE_SCENE_CANDIDATES[idx];
+  img.onload = () => onReady(img);
+  img.onerror = () => loadImageList(list, onReady, idx + 1);
+  img.src = list[idx];
 }
-loadTableScene();
+
+loadImageList(SCENE_CANDIDATES, (img) => { sceneImg = img; });
+loadImageList(PORTRAIT_CANDIDATES, (img) => { portraitImg = img; });
 
 let audioCtx = null;
 function ensureAudio() {
@@ -286,13 +296,13 @@ const state = {
   chewTimer: 0,
   reaction: 'idle',
   reactionTimer: 0,
-  speechText: '',
-  speechTimer: 0,
+  speechText: 'Привет! Чем угостишь?',
+  speechTimer: 2.2,
   mouthOpen: 0,
   plates: [
-    { x: 112, y: 505, foodId: 'combo', count: 3, pulse: 1 },
-    { x: 306, y: 538, foodId: 'strawberry', count: 3, pulse: 1 },
-    { x: 505, y: 505, foodId: 'fries', count: 3, pulse: 1 }
+    { x: 112, y: 515, foodId: 'combo', count: 3, pulse: 1 },
+    { x: 306, y: 540, foodId: 'strawberry', count: 3, pulse: 1 },
+    { x: 486, y: 515, foodId: 'fries', count: 3, pulse: 1 }
   ],
   dragging: null,
   flyingFood: null,
@@ -408,7 +418,7 @@ function getCanvasPos(clientX, clientY) {
 function hitPlate(x, y) {
   for (let i = 0; i < state.plates.length; i++) {
     const pl = state.plates[i];
-    if (Math.hypot(x - pl.x, y - pl.y) < 74) {
+    if (Math.hypot(x - pl.x, y - pl.y) < 76) {
       return i;
     }
   }
@@ -465,7 +475,7 @@ canvas.addEventListener('pointerup', () => {
       sy: pl.y - 18,
       t: 0
     };
-  } else if (dist < 120) {
+  } else if (dist < 125) {
     feedFromPlate(d.plateIdx);
   }
 });
@@ -515,17 +525,111 @@ function update(dt) {
   }
 }
 
+function drawFallbackKitchenAndArkasha(nowSec) {
+  // Стена и окно
+  const wall = ctx.createLinearGradient(0, 0, 0, 560);
+  wall.addColorStop(0, '#5ac8f5');
+  wall.addColorStop(1, '#8ce0ff');
+  ctx.fillStyle = wall;
+  ctx.fillRect(0, 0, W, 560);
+
+  ctx.fillStyle = '#81d4fa';
+  ctx.fillRect(340, 82, 195, 240);
+  ctx.fillStyle = '#66bb6a';
+  ctx.beginPath();
+  ctx.arc(385, 295, 55, 0, Math.PI * 2);
+  ctx.arc(465, 285, 65, 0, Math.PI * 2);
+  ctx.arc(525, 298, 48, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#e6b85c';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(340, 82, 195, 240);
+  ctx.beginPath();
+  ctx.moveTo(437, 82);
+  ctx.lineTo(437, 322);
+  ctx.moveTo(340, 202);
+  ctx.lineTo(535, 202);
+  ctx.stroke();
+
+  // Зелёный холодильник слева
+  ctx.fillStyle = '#43a047';
+  ctx.beginPath();
+  ctx.roundRect(-16, 78, 152, 460, 24);
+  ctx.fill();
+  ctx.fillStyle = '#e0e0e0';
+  ctx.fillRect(-16, 220, 152, 14);
+  ctx.fillStyle = '#f5f5f5';
+  ctx.beginPath();
+  ctx.roundRect(16, 295, 13, 68, 6);
+  ctx.fill();
+
+  // Аркаша за столом
+  const bob = Math.sin(nowSec * 3) * 3 + (state.chewTimer > 0 ? Math.sin(state.chewTimer * 24) * 5 : 0);
+  ctx.save();
+  ctx.translate(282, 535 + bob);
+
+  if (portraitImg && portraitImg.complete && portraitImg.naturalWidth > 0) {
+    ctx.drawImage(portraitImg, -145, -330, 290, 340);
+  } else {
+    // Чёрная толстовка
+    ctx.fillStyle = '#181a1f';
+    ctx.beginPath();
+    ctx.roundRect(-125, -135, 250, 145, 52);
+    ctx.fill();
+
+    // Лицо
+    ctx.fillStyle = '#f2be9b';
+    ctx.beginPath();
+    ctx.ellipse(0, -205, 60, 70, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Волосы
+    ctx.fillStyle = '#6d4c33';
+    ctx.beginPath();
+    ctx.arc(0, -225, 66, Math.PI * 0.9, Math.PI * 2.1);
+    ctx.fill();
+
+    // Глаза и улыбка
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.ellipse(-22, -210, 11, 7.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(22, -210, 11, 7.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#241710';
+    ctx.beginPath();
+    ctx.arc(-22, -210, 4.8, 0, Math.PI * 2);
+    ctx.arc(22, -210, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#6d2b2b';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, -172, 18, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+
+  // Оранжевый стол со скатертью
+  ctx.fillStyle = '#e65100';
+  ctx.fillRect(0, 528, W, 432);
+  ctx.strokeStyle = 'rgba(255, 183, 77, 0.35)';
+  ctx.lineWidth = 5;
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 5; c++) {
+      ctx.strokeRect(24 + c * 106, 635 + r * 110, 64, 64);
+    }
+  }
+}
+
 function drawScene(nowSec) {
   if (sceneImg && sceneImg.complete && sceneImg.naturalWidth > 0) {
     ctx.drawImage(sceneImg, 0, 0, W, H);
   } else {
-    ctx.fillStyle = '#5ac8f5';
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#e65100';
-    ctx.fillRect(0, 520, W, 440);
+    drawFallbackKitchenAndArkasha(nowSec);
   }
 
-  // Лёгкая реакция жевания и открытый рот поверх сцены
+  // Анимация открытого рта при кормлении/жевании
   if (state.mouthOpen > 0.08) {
     const openH = 7 + state.mouthOpen * 18;
     ctx.save();
@@ -553,39 +657,39 @@ function drawScene(nowSec) {
     ctx.restore();
   }
 
-  // Отображение выбранных/пополненных блюд и счётчиков на столовой сцене
+  // Тарелки, блюда и счётчики
   for (let i = 0; i < state.plates.length; i++) {
     const pl = state.plates[i];
     const food = getFood(pl.foodId);
-    const isDefaultSlot =
-      (i === 0 && pl.foodId === 'combo') ||
-      (i === 1 && pl.foodId === 'strawberry') ||
-      (i === 2 && pl.foodId === 'fries');
 
     ctx.save();
     ctx.translate(pl.x, pl.y);
     ctx.scale(pl.pulse, pl.pulse);
 
-    if (!isDefaultSlot && pl.count > 0) {
+    if (!sceneImg) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(0, 14, 66, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (pl.count > 0) {
       ctx.font = '62px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(food.emoji, 0, -24);
-    }
-
-    if (pl.count <= 0) {
-      ctx.fillStyle = 'rgba(18, 28, 42, 0.72)';
+      ctx.fillText(food.emoji, 0, -14);
+    } else {
+      ctx.fillStyle = 'rgba(18, 28, 42, 0.78)';
       ctx.beginPath();
-      ctx.roundRect(-38, -46, 76, 36, 12);
+      ctx.roundRect(-38, -36, 76, 34, 12);
       ctx.fill();
       ctx.fillStyle = '#ffd54f';
       ctx.font = '900 13px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('+ Еда', 0, -24);
+      ctx.fillText('+ Еда', 0, -14);
     }
 
-    // Счётчик порций в белом бейдже под тарелкой
-    const badgeY = i === 1 ? 58 : 86;
+    const badgeY = i === 1 ? 58 : 78;
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#111111';
     ctx.lineWidth = 3.5;
