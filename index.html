@@ -3,13 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Аркаша — Битва с прогами</title>
+  <title>Аркаша — Битва с врагами</title>
   <style>
     :root {
       --bg: #07090e;
       --grid: rgba(255, 255, 255, 0.032);
-      --panel: rgba(12, 16, 24, 0.78);
-      --border: rgba(255, 255, 255, 0.14);
       --text: #f3f7fb;
       --muted: #9aa7b8;
       --accent: #38d968;
@@ -500,7 +498,7 @@
 
       <div class="stats-grid">
         <div class="stat-pill">
-          <span>Удалено прог</span>
+          <span>Удалено врагов</span>
           <strong id="stat-killed">0</strong>
         </div>
         <div class="stat-pill">
@@ -555,7 +553,6 @@
       const wavesBreakdownEl = document.getElementById('waves-breakdown');
       const restartBtn = document.getElementById('restart-btn');
 
-      // --- Звук (Web Audio API) ---
       let audioCtx = null;
       let soundEnabled = true;
       let musicEnabled = true;
@@ -682,7 +679,6 @@
         soundBtn.classList.toggle('muted', !soundEnabled);
       });
 
-      // --- Полоска HP ---
       const hpSegEls = [];
       function buildHpBar() {
         hpSegmentsEl.innerHTML = '';
@@ -706,7 +702,6 @@
         }
       }
 
-      // --- Состояние игры ---
       let viewW = window.innerWidth;
       let viewH = window.innerHeight;
 
@@ -723,7 +718,7 @@
       resizeCanvas();
 
       const state = {
-        status: 'playing', // 'playing' | 'won' | 'lost'
+        status: 'playing',
         waveIndex: 0,
         toSpawnInWave: 0,
         spawnCooldown: 0,
@@ -736,11 +731,11 @@
         player: {
           x: viewW * 0.5,
           y: viewH * 0.52,
-          radius: 34,
-          speed: 255,
+          radius: 32,
+          speed: 260,
           hp: MAX_HP,
-          facing: 1, // 1 = вправо, -1 = влево
-          armAnim: 0, // 0..1 анимация поднятия и удара рукой
+          facing: 1,
+          armAnim: 0,
           attackCooldown: 0,
           hurtFlash: 0,
           walkPhase: 0
@@ -751,7 +746,12 @@
         floatingTexts: []
       };
 
-      const PROGA_LABELS = ['PROG-1', 'SCRIPT', 'BOT_EXE', 'DAEMON', 'VIRUS', 'PING_999'];
+      const ENEMY_STYLES = [
+        { shirt: '#394356', pants: '#1c222e', hair: '#27221e', skin: '#e8be9b' },
+        { shirt: '#5c2d38', pants: '#211c26', hair: '#523421', skin: '#dfae87' },
+        { shirt: '#2b495c', pants: '#18222c', hair: '#18181c', skin: '#eab993' },
+        { shirt: '#4d412b', pants: '#23201b', hair: '#78502e', skin: '#f0c7a5' }
+      ];
 
       function showBanner(text) {
         bannerEl.textContent = text;
@@ -805,8 +805,7 @@
         syncHpBar(state.player.hp);
       }
 
-      // --- Спавн врагов ("проги") ---
-      function spawnProga() {
+      function spawnEnemyPerson() {
         const margin = 44;
         const side = Math.floor(Math.random() * 4);
         let x = margin;
@@ -829,7 +828,7 @@
         const waveBonus = state.waveIndex * 14;
         const speed = 78 + waveBonus + Math.random() * 34;
         const hp = 1 + (state.waveIndex >= 2 && Math.random() < 0.35 ? 1 : 0);
-        const tag = PROGA_LABELS[(state.totalKills + state.enemies.length + state.waveIndex) % PROGA_LABELS.length];
+        const style = ENEMY_STYLES[(state.totalKills + state.enemies.length + state.waveIndex) % ENEMY_STYLES.length];
 
         state.enemies.push({
           x,
@@ -838,13 +837,13 @@
           speed,
           hp,
           maxHp: hp,
-          tag,
+          style,
           hitCooldown: 0,
-          wobble: Math.random() * Math.PI * 2
+          walkPhase: Math.random() * Math.PI * 2,
+          hurtFlash: 0
         });
       }
 
-      // --- Удар Аркаши ---
       function triggerStrike() {
         if (state.status !== 'playing') return;
         const p = state.player;
@@ -856,7 +855,6 @@
         state.totalStrikes += 1;
         playPunchSound();
 
-        // Определяем направление удара: в сторону ближайшего врага в радиусе или куда смотрит герой
         let aimAngle = p.facing === 1 ? 0 : Math.PI;
         const reach = 128;
         let closestDist = reach;
@@ -893,8 +891,8 @@
           if (dStrike <= 68 || dPlayer <= 92) {
             hitAny = true;
             e.hp -= 1;
+            e.hurtFlash = 0.16;
 
-            // Отбрасываем врага от удара
             const pushAngle = Math.atan2(e.y - p.y, e.x - p.x);
             e.x += Math.cos(pushAngle) * 28;
             e.y += Math.sin(pushAngle) * 28;
@@ -908,7 +906,7 @@
               state.balance += 10;
               state.floatingTexts.push({
                 x: e.x,
-                y: e.y - 14,
+                y: e.y - 18,
                 text: '+10',
                 color: '#ffe066',
                 life: 0.65
@@ -917,7 +915,7 @@
             } else {
               state.floatingTexts.push({
                 x: e.x,
-                y: e.y - 14,
+                y: e.y - 18,
                 text: 'УДАР!',
                 color: '#7ef29d',
                 life: 0.45
@@ -967,7 +965,7 @@
         state.status = won ? 'won' : 'lost';
         stopMusicLoop();
 
-        resultTitleEl.textContent = won ? 'Победа! Все волны пройдены' : 'Аркаша повержен';
+        resultTitleEl.textContent = won ? 'Победа! Все волны пройдены' : 'Герой повержен';
         resultTitleEl.className = 'card-title ' + (won ? 'win' : 'lose');
         resultSubEl.textContent = won
           ? 'Ты отбил все 4 волны нападений на арене'
@@ -980,7 +978,7 @@
 
         wavesBreakdownEl.innerHTML = WAVE_COUNTS.map((total, idx) => {
           const killed = state.waveKills[idx];
-          return `<div class="wave-line"><span>Волна ${idx + 1} (всего ${total} прог)</span><b>Удалено: ${killed}</b></div>`;
+          return `<div class="wave-line"><span>Волна ${idx + 1} (всего ${total} врагов)</span><b>Удалено: ${killed}</b></div>`;
         }).join('');
 
         overlayEl.classList.add('open');
@@ -991,7 +989,6 @@
         resetGame();
       });
 
-      // --- Управление: Джойстик + Клавиатура + Кнопка Удар ---
       const joyState = {
         active: false,
         pointerId: null,
@@ -1095,8 +1092,7 @@
         }
       });
 
-      // --- Отрисовка зелёного героя Аркаши с поднимающейся рукой ---
-      function drawArkasha(p, time) {
+      function drawHero(p) {
         ctx.save();
         ctx.translate(p.x, p.y);
 
@@ -1104,200 +1100,178 @@
           ctx.translate((Math.random() - 0.5) * state.shakePower, (Math.random() - 0.5) * state.shakePower);
         }
 
-        // Тень под ногами
         ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
         ctx.beginPath();
-        ctx.ellipse(0, 34, 28, 9, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 34, 24, 8, 0, 0, Math.PI * 2);
         ctx.fill();
 
         const dir = p.facing;
         const isHurt = p.hurtFlash > 0;
-        const skinMain = isHurt ? '#ff757d' : '#35b84b';
-        const skinShade = isHurt ? '#c93842' : '#207a30';
-        const skinLight = isHurt ? '#ffb3b8' : '#6be37e';
-
-        // Угол подъёма атакующей руки (0 = опущена, 1 = взмах вперёд)
         const lift = p.armAnim > 0 ? Math.sin(p.armAnim * Math.PI) : 0;
+        const stride = Math.sin(p.walkPhase) * 6;
 
-        // Дальняя рука
         ctx.save();
-        ctx.translate(-dir * 16, 4);
-        ctx.rotate(-dir * 0.25);
-        ctx.fillStyle = skinShade;
+        ctx.translate(-dir * 13, 3);
+        ctx.rotate(-dir * 0.2);
+        ctx.fillStyle = isHurt ? '#8a353d' : '#14171f';
         ctx.beginPath();
-        ctx.roundRect(-7, -4, 14, 22, 6);
+        ctx.roundRect(-6, -4, 12, 20, 5);
         ctx.fill();
         ctx.restore();
 
-        // Ноги + рваные тёмные шорты
-        const stride = Math.sin(p.walkPhase) * 6;
-        ctx.fillStyle = skinShade;
-        ctx.fillRect(-13 + stride * 0.4, 16, 10, 17);
-        ctx.fillRect(3 - stride * 0.4, 16, 10, 17);
-
-        ctx.fillStyle = '#262b36';
+        ctx.fillStyle = '#151821';
         ctx.beginPath();
-        ctx.roundRect(-18, 8, 36, 14, 5);
-        ctx.fill();
-        // Рваный край шорт
-        ctx.fillStyle = '#090c13';
-        ctx.beginPath();
-        ctx.moveTo(-10, 22);
-        ctx.lineTo(-6, 17);
-        ctx.lineTo(-2, 22);
-        ctx.lineTo(5, 22);
-        ctx.lineTo(9, 17);
-        ctx.lineTo(13, 22);
-        ctx.closePath();
+        ctx.roundRect(-14, 10, 11, 22, 4);
+        ctx.roundRect(3, 10, 11, 22, 4);
         ctx.fill();
 
-        // Мощный зелёный торс
-        ctx.fillStyle = skinMain;
+        ctx.fillStyle = '#1e2330';
         ctx.beginPath();
-        ctx.roundRect(-21, -14, 42, 26, 11);
+        ctx.ellipse(-8.5 + stride * 0.5, 32, 6, 3.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(8.5 - stride * 0.5, 32, 6, 3.5, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Рельеф груди и пресса
-        ctx.strokeStyle = skinShade;
-        ctx.lineWidth = 2;
+        ctx.fillStyle = isHurt ? '#b53b46' : '#191d27';
         ctx.beginPath();
-        ctx.moveTo(0, -10);
-        ctx.lineTo(0, 6);
-        ctx.moveTo(-13, -4);
-        ctx.quadraticCurveTo(-6, 2, 0, -3);
-        ctx.quadraticCurveTo(6, 2, 13, -4);
+        ctx.roundRect(-18, -12, 36, 25, 9);
+        ctx.fill();
+
+        ctx.fillStyle = '#11141c';
+        ctx.beginPath();
+        ctx.roundRect(-15, -15, 30, 8, 5);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-11, 2, 22, 9, 4);
         ctx.stroke();
 
-        ctx.fillStyle = skinLight;
-        ctx.beginPath();
-        ctx.arc(-8, -7, 3.5, 0, Math.PI * 2);
-        ctx.arc(8, -7, 3.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Голова + каштановые волосы + улыбка
         ctx.save();
-        ctx.translate(0, -25);
+        ctx.translate(0, -24);
 
-        // Волосы сзади/по бокам
-        ctx.fillStyle = '#6b442a';
+        ctx.fillStyle = '#7c5536';
         ctx.beginPath();
-        ctx.roundRect(-17, -15, 34, 18, 7);
+        ctx.roundRect(-17, -15, 34, 19, 9);
         ctx.fill();
 
-        // Лицо
-        ctx.fillStyle = skinMain;
+        ctx.fillStyle = isHurt ? '#ff8a93' : '#eab993';
         ctx.beginPath();
-        ctx.roundRect(-13, -12, 26, 22, 9);
+        ctx.roundRect(-12, -11, 24, 21, 8);
         ctx.fill();
 
-        // Чёлка
-        ctx.fillStyle = '#7d5032';
+        ctx.fillStyle = '#8e6340';
         ctx.beginPath();
         ctx.moveTo(-14, -12);
         ctx.lineTo(14, -12);
-        ctx.lineTo(12, -4);
-        ctx.lineTo(4, -7);
-        ctx.lineTo(-3, -3);
-        ctx.lineTo(-13, -6);
+        ctx.lineTo(14, 1);
+        ctx.lineTo(9, -4);
+        ctx.lineTo(2, -7);
+        ctx.lineTo(-5, -3);
+        ctx.lineTo(-14, -1);
         ctx.closePath();
         ctx.fill();
 
-        // Глаза и широкая улыбка
-        ctx.fillStyle = '#111827';
+        ctx.fillStyle = '#1c1917';
         ctx.beginPath();
-        ctx.arc(-5 + dir * 2, -1, 2.1, 0, Math.PI * 2);
-        ctx.arc(5 + dir * 2, -1, 2.1, 0, Math.PI * 2);
+        ctx.arc(-4.5 + dir * 2, -1, 2, 0, Math.PI * 2);
+        ctx.arc(4.5 + dir * 2, -1, 2, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#6e3b35';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.roundRect(-7 + dir * 1.5, 3, 14, 5, 2.5);
-        ctx.fill();
+        ctx.arc(dir * 1.5, 3.5, 5.5, 0.2, Math.PI - 0.2);
+        ctx.stroke();
 
         ctx.restore();
 
-        // Ударная рука (поднимается вверх и бьёт вперёд)
         ctx.save();
-        ctx.translate(dir * 16, -4);
-        const restAngle = dir === 1 ? 0.35 : Math.PI - 0.35;
+        ctx.translate(dir * 14, -3);
+        const restAngle = dir === 1 ? 0.3 : Math.PI - 0.3;
         const raisedAngle = dir === 1 ? -0.95 : Math.PI + 0.95;
         const armAngle = restAngle + (raisedAngle - restAngle) * lift;
         ctx.rotate(armAngle);
 
-        // Плечо и предплечье
-        ctx.fillStyle = skinMain;
+        ctx.fillStyle = isHurt ? '#b53b46' : '#1d222e';
         ctx.beginPath();
-        ctx.roundRect(-4, -7, 28 + lift * 12, 14, 7);
+        ctx.roundRect(-3, -6, 22 + lift * 10, 12, 6);
         ctx.fill();
 
-        // Кулак
-        ctx.fillStyle = skinLight;
+        ctx.fillStyle = isHurt ? '#ff8a93' : '#eab993';
         ctx.beginPath();
-        ctx.arc(24 + lift * 12, 0, 9.5, 0, Math.PI * 2);
+        ctx.arc(20 + lift * 10, 0, 7.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
         ctx.restore();
       }
 
-      // --- Отрисовка врагов ("проги") ---
-      function drawProga(e, time) {
+      function drawEnemyPerson(e) {
         ctx.save();
         ctx.translate(e.x, e.y);
 
-        const pulse = 1 + Math.sin(time * 8 + e.wobble) * 0.05;
-        ctx.scale(pulse, pulse);
+        const st = e.style;
+        const isHurt = e.hurtFlash > 0;
+        const stride = Math.sin(e.walkPhase) * 5;
 
-        // Тень
         ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
         ctx.beginPath();
-        ctx.ellipse(0, e.radius + 5, e.radius * 0.85, 6, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, e.radius + 6, e.radius * 0.85, 6, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Корпус "проги"
-        ctx.fillStyle = '#241628';
-        ctx.strokeStyle = '#ff4d6d';
-        ctx.lineWidth = 2.4;
+        ctx.fillStyle = st.pants;
         ctx.beginPath();
-        ctx.roundRect(-e.radius, -e.radius, e.radius * 2, e.radius * 2, 8);
+        ctx.roundRect(-10, 4, 7, 15 + stride * 0.3, 3);
+        ctx.roundRect(3, 4, 7, 15 - stride * 0.3, 3);
         ctx.fill();
-        ctx.stroke();
 
-        // Злые глаза-пиксели
-        ctx.fillStyle = '#ff758f';
-        ctx.fillRect(-10, -6, 6, 5);
-        ctx.fillRect(4, -6, 6, 5);
+        ctx.fillStyle = isHurt ? '#ff6b78' : st.shirt;
+        ctx.beginPath();
+        ctx.roundRect(-16, -9 + stride * 0.35, 6, 14, 3);
+        ctx.roundRect(10, -9 - stride * 0.35, 6, 14, 3);
+        ctx.fill();
 
-        // Подпись проги
-        ctx.fillStyle = '#ffd6e0';
-        ctx.font = '800 9px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(e.tag, 0, 12);
+        ctx.fillStyle = isHurt ? '#ff5964' : st.shirt;
+        ctx.beginPath();
+        ctx.roundRect(-12, -10, 24, 17, 6);
+        ctx.fill();
 
-        // Полоска HP если > 1
+        ctx.fillStyle = isHurt ? '#ff8a93' : st.skin;
+        ctx.beginPath();
+        ctx.arc(0, -19, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = st.hair;
+        ctx.beginPath();
+        ctx.arc(0, -21, 9.8, Math.PI, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#141414';
+        ctx.fillRect(-4.5, -20, 2.5, 2.5);
+        ctx.fillRect(2, -20, 2.5, 2.5);
+
         if (e.maxHp > 1) {
-          const w = 32;
+          const w = 28;
           ctx.fillStyle = 'rgba(255,255,255,0.18)';
-          ctx.fillRect(-w / 2, -e.radius - 10, w, 4);
-          ctx.fillStyle = '#ff4d6d';
-          ctx.fillRect(-w / 2, -e.radius - 10, w * (e.hp / e.maxHp), 4);
+          ctx.fillRect(-w / 2, -35, w, 4);
+          ctx.fillStyle = '#ff4d5a';
+          ctx.fillRect(-w / 2, -35, w * (e.hp / e.maxHp), 4);
         }
 
         ctx.restore();
       }
 
-      // --- Главный цикл ---
       let lastTime = performance.now();
 
       function tick(now) {
         const dt = Math.min((now - lastTime) / 1000, 0.05);
         lastTime = now;
-        const timeSec = now / 1000;
 
         if (state.status === 'playing') {
           const p = state.player;
 
-          // Ввод движения
           let moveX = joyState.dx;
           let moveY = joyState.dy;
           if (keys['a'] || keys['arrowleft']) moveX -= 1;
@@ -1317,7 +1291,6 @@
             }
           }
 
-          // Границы арены
           const padX = 36;
           const padTop = 104;
           const padBottom = 152;
@@ -1329,26 +1302,26 @@
           if (p.hurtFlash > 0) p.hurtFlash = Math.max(0, p.hurtFlash - dt);
           if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
 
-          // Спавн врагов текущей волны
           if (state.toSpawnInWave > 0) {
             state.spawnCooldown -= dt;
             if (state.spawnCooldown <= 0 && state.enemies.length < 8) {
-              spawnProga();
+              spawnEnemyPerson();
               state.toSpawnInWave -= 1;
               state.spawnCooldown = Math.max(0.32, 0.85 - state.waveIndex * 0.12);
               syncHud();
             }
           }
 
-          // Движение врагов и урон по герою, если не успел отбиться
           for (const e of state.enemies) {
             if (e.hitCooldown > 0) e.hitCooldown = Math.max(0, e.hitCooldown - dt);
+            if (e.hurtFlash > 0) e.hurtFlash = Math.max(0, e.hurtFlash - dt);
 
             const dx = p.x - e.x;
             const dy = p.y - e.y;
             const dist = Math.hypot(dx, dy) || 1;
             e.x += (dx / dist) * e.speed * dt;
             e.y += (dy / dist) * e.speed * dt;
+            e.walkPhase += dt * 10;
 
             if (dist < p.radius + e.radius - 4 && e.hitCooldown <= 0) {
               e.hitCooldown = 0.75;
@@ -1378,7 +1351,6 @@
           checkWaveProgress();
         }
 
-        // Обновление эффектов
         for (let i = state.slashEffects.length - 1; i >= 0; i--) {
           state.slashEffects[i].life -= dt;
           if (state.slashEffects[i].life <= 0) state.slashEffects.splice(i, 1);
@@ -1401,10 +1373,8 @@
           if (ft.life <= 0) state.floatingTexts.splice(i, 1);
         }
 
-        // Отрисовка сцены
         ctx.clearRect(0, 0, viewW, viewH);
 
-        // Дуга удара
         for (const s of state.slashEffects) {
           const alpha = Math.max(0, s.life / s.maxLife);
           ctx.save();
@@ -1418,15 +1388,12 @@
           ctx.restore();
         }
 
-        // Враги
         for (const e of state.enemies) {
-          drawProga(e, timeSec);
+          drawEnemyPerson(e);
         }
 
-        // Герой Аркаша
-        drawArkasha(state.player, timeSec);
+        drawHero(state.player);
 
-        // Частицы
         for (const pt of state.particles) {
           ctx.globalAlpha = Math.max(0, pt.life * 2);
           ctx.fillStyle = pt.color;
@@ -1436,7 +1403,6 @@
         }
         ctx.globalAlpha = 1;
 
-        // Всплывающие цифры
         for (const ft of state.floatingTexts) {
           ctx.globalAlpha = Math.min(1, ft.life * 1.8);
           ctx.fillStyle = ft.color;
