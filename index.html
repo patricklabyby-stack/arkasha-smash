@@ -191,16 +191,20 @@ canvas{
 </div>
 
 <script>
-const SCENE_CANDIDATES = [
-  './scene.png',
-  './152BF360-BCAB-44F7-8629-011394C3D566_2.png',
-  './152BF360-BCAB-44F7-8629-011394C3D566.png'
-];
-
-const PORTRAIT_CANDIDATES = [
-  './arkasha.png',
+// Укажи здесь имя файла фото Аркаши, лежащего рядом с index.html (например ./arkasha-photo.jpg)
+const ARKASHA_PHOTO_CANDIDATES = [
+  './arkasha-photo.jpg',
+  './arkasha-photo.png',
+  './IMG_9533.jpeg',
   './0A6ABEF9-C517-410A-B31B-1C22E9E3A72D_3.png',
   './85344828-310F-4175-AB43-D2FBC4763072.png'
+];
+
+// Опционально: если рядом лежит готовый кадр сцены целиком, можно раскомментировать/положить scene.png
+const FULL_SCENE_CANDIDATES = [
+  './scene.png',
+  './152BF360-BCAB-44F7-8629-011394C3D566_2.png.PNG',
+  './152BF360-BCAB-44F7-8629-011394C3D566_2.png'
 ];
 
 const canvas = document.getElementById('c');
@@ -214,20 +218,45 @@ const fedCountEl = document.getElementById('fedCount');
 const fridgeDrawer = document.getElementById('fridgeDrawer');
 const foodGrid = document.getElementById('foodGrid');
 
-let sceneImg = null;
-let portraitImg = null;
+let arkashaCutout = null;
+let fullSceneImg = null;
 
-function loadImageList(list, onReady, idx = 0) {
+// Вырезаем верхнюю часть с Аркашей (голова + плечи/худи) из вертикального фото
+function cropArkashaBust(rawImg) {
+  const cw = rawImg.naturalWidth;
+  const ch = rawImg.naturalHeight;
+  const sx = Math.floor(cw * 0.24);
+  const sy = Math.floor(ch * 0.30);
+  const sw = Math.floor(cw * 0.56);
+  const sh = Math.floor(ch * 0.36);
+
+  const off = document.createElement('canvas');
+  off.width = sw;
+  off.height = sh;
+  const octx = off.getContext('2d');
+  octx.save();
+  octx.beginPath();
+  octx.ellipse(sw * 0.5, sh * 0.52, sw * 0.44, sh * 0.48, 0, 0, Math.PI * 2);
+  octx.clip();
+  octx.drawImage(rawImg, sx, sy, sw, sh, 0, 0, sw, sh);
+  octx.restore();
+
+  const img = new Image();
+  img.src = off.toDataURL('image/png');
+  arkashaCutout = img;
+}
+
+function loadFromList(list, onLoad, idx = 0) {
   if (idx >= list.length) return;
   const img = new Image();
   img.crossOrigin = 'anonymous';
-  img.onload = () => onReady(img);
-  img.onerror = () => loadImageList(list, onReady, idx + 1);
+  img.onload = () => onLoad(img);
+  img.onerror = () => loadFromList(list, onLoad, idx + 1);
   img.src = list[idx];
 }
 
-loadImageList(SCENE_CANDIDATES, (img) => { sceneImg = img; });
-loadImageList(PORTRAIT_CANDIDATES, (img) => { portraitImg = img; });
+loadFromList(ARKASHA_PHOTO_CANDIDATES, cropArkashaBust);
+loadFromList(FULL_SCENE_CANDIDATES, (img) => { fullSceneImg = img; });
 
 let audioCtx = null;
 function ensureAudio() {
@@ -288,7 +317,7 @@ const FOOD_ITEMS = [
   { id: 'cake', name: 'Тортик', emoji: '🍰', hunger: 20, kind: 'happy', phrase: 'Сладкий торт!' }
 ];
 
-const MOUTH_POS = { x: 282, y: 374 };
+const MOUTH_POS = { x: 280, y: 372 };
 
 const state = {
   hunger: 65,
@@ -300,9 +329,9 @@ const state = {
   speechTimer: 2.2,
   mouthOpen: 0,
   plates: [
-    { x: 112, y: 515, foodId: 'combo', count: 3, pulse: 1 },
-    { x: 306, y: 540, foodId: 'strawberry', count: 3, pulse: 1 },
-    { x: 486, y: 515, foodId: 'fries', count: 3, pulse: 1 }
+    { x: 105, y: 545, foodId: 'combo', count: 3, pulse: 1 },
+    { x: 270, y: 545, foodId: 'strawberry', count: 3, pulse: 1 },
+    { x: 435, y: 545, foodId: 'fries', count: 3, pulse: 1 }
   ],
   dragging: null,
   flyingFood: null,
@@ -525,14 +554,14 @@ function update(dt) {
   }
 }
 
-function drawFallbackKitchenAndArkasha(nowSec) {
-  // Стена и окно
-  const wall = ctx.createLinearGradient(0, 0, 0, 560);
+function drawKitchenRoomAndArkasha(nowSec) {
+  const wall = ctx.createLinearGradient(0, 0, 0, 540);
   wall.addColorStop(0, '#5ac8f5');
   wall.addColorStop(1, '#8ce0ff');
   ctx.fillStyle = wall;
-  ctx.fillRect(0, 0, W, 560);
+  ctx.fillRect(0, 0, W, 540);
 
+  // Окно справа
   ctx.fillStyle = '#81d4fa';
   ctx.fillRect(340, 82, 195, 240);
   ctx.fillStyle = '#66bb6a';
@@ -563,49 +592,23 @@ function drawFallbackKitchenAndArkasha(nowSec) {
   ctx.roundRect(16, 295, 13, 68, 6);
   ctx.fill();
 
-  // Аркаша за столом
+  // Реальное фото Аркаши за столом
   const bob = Math.sin(nowSec * 3) * 3 + (state.chewTimer > 0 ? Math.sin(state.chewTimer * 24) * 5 : 0);
   ctx.save();
-  ctx.translate(282, 535 + bob);
+  ctx.translate(280, 535 + bob);
 
-  if (portraitImg && portraitImg.complete && portraitImg.naturalWidth > 0) {
-    ctx.drawImage(portraitImg, -145, -330, 290, 340);
+  if (arkashaCutout && arkashaCutout.complete && arkashaCutout.naturalWidth > 0) {
+    ctx.drawImage(arkashaCutout, -155, -345, 310, 355);
   } else {
-    // Чёрная толстовка
-    ctx.fillStyle = '#181a1f';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
     ctx.beginPath();
-    ctx.roundRect(-125, -135, 250, 145, 52);
+    ctx.arc(0, -195, 78, 0, Math.PI * 2);
     ctx.fill();
-
-    // Лицо
-    ctx.fillStyle = '#f2be9b';
-    ctx.beginPath();
-    ctx.ellipse(0, -205, 60, 70, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Волосы
-    ctx.fillStyle = '#6d4c33';
-    ctx.beginPath();
-    ctx.arc(0, -225, 66, Math.PI * 0.9, Math.PI * 2.1);
-    ctx.fill();
-
-    // Глаза и улыбка
     ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.ellipse(-22, -210, 11, 7.5, 0, 0, Math.PI * 2);
-    ctx.ellipse(22, -210, 11, 7.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#241710';
-    ctx.beginPath();
-    ctx.arc(-22, -210, 4.8, 0, Math.PI * 2);
-    ctx.arc(22, -210, 4.8, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = '#6d2b2b';
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.arc(0, -172, 18, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.stroke();
+    ctx.font = '800 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Положи фото', 0, -200);
+    ctx.fillText('arkasha-photo.jpg', 0, -182);
   }
 
   ctx.restore();
@@ -623,10 +626,10 @@ function drawFallbackKitchenAndArkasha(nowSec) {
 }
 
 function drawScene(nowSec) {
-  if (sceneImg && sceneImg.complete && sceneImg.naturalWidth > 0) {
-    ctx.drawImage(sceneImg, 0, 0, W, H);
+  if (fullSceneImg && fullSceneImg.complete && fullSceneImg.naturalWidth > 0) {
+    ctx.drawImage(fullSceneImg, 0, 0, W, H);
   } else {
-    drawFallbackKitchenAndArkasha(nowSec);
+    drawKitchenRoomAndArkasha(nowSec);
   }
 
   // Анимация открытого рта при кормлении/жевании
@@ -657,7 +660,7 @@ function drawScene(nowSec) {
     ctx.restore();
   }
 
-  // Тарелки, блюда и счётчики
+  // Тарелки, еда и счётчики
   for (let i = 0; i < state.plates.length; i++) {
     const pl = state.plates[i];
     const food = getFood(pl.foodId);
@@ -666,15 +669,13 @@ function drawScene(nowSec) {
     ctx.translate(pl.x, pl.y);
     ctx.scale(pl.pulse, pl.pulse);
 
-    if (!sceneImg) {
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.ellipse(0, 14, 66, 17, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 64, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
 
     if (pl.count > 0) {
-      ctx.font = '62px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif';
+      ctx.font = '60px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(food.emoji, 0, -14);
@@ -689,7 +690,7 @@ function drawScene(nowSec) {
       ctx.fillText('+ Еда', 0, -14);
     }
 
-    const badgeY = i === 1 ? 58 : 78;
+    const badgeY = 56;
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#111111';
     ctx.lineWidth = 3.5;
