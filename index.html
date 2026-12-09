@@ -123,7 +123,8 @@
       border: 1.5px solid rgba(255, 255, 255, 0.24);
       background: rgba(14, 19, 30, 0.72);
       color: #ffffff;
-      font-size: 18px;
+      font-size: 16px;
+      font-weight: 700;
       display: grid;
       place-items: center;
       cursor: pointer;
@@ -438,6 +439,7 @@
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
+  <input id="face-file-input" type="file" accept="image/*" style="display:none" />
 
   <div class="hud">
     <div class="hud-top">
@@ -458,6 +460,7 @@
       </div>
 
       <div class="hud-actions">
+        <button id="face-btn" class="icon-btn" title="Подставить фото лица (IMG_9466.jpeg)">📷</button>
         <button id="music-btn" class="icon-btn" title="Музыка">♪</button>
         <button id="sound-btn" class="icon-btn" title="Звук">🔊</button>
       </div>
@@ -489,7 +492,7 @@
     </button>
   </div>
 
-  <div class="hint-desktop">WASD / Стрелки — движение • Пробел / J / F / Клик по прицелу — Удар</div>
+  <div class="hint-desktop">WASD / Стрелки — движение • Пробел / J / F / Клик по прицелу — Удар • 📷 — фото лица</div>
 
   <div id="result-overlay" class="overlay" role="dialog" aria-modal="true">
     <div class="card">
@@ -540,6 +543,8 @@
       const modeStrikePill = document.getElementById('mode-strike-pill');
       const aimStrikeBtn = document.getElementById('aim-strike-btn');
 
+      const faceBtn = document.getElementById('face-btn');
+      const faceFileInput = document.getElementById('face-file-input');
       const musicBtn = document.getElementById('music-btn');
       const soundBtn = document.getElementById('sound-btn');
 
@@ -553,6 +558,35 @@
       const wavesBreakdownEl = document.getElementById('waves-breakdown');
       const restartBtn = document.getElementById('restart-btn');
 
+      // --- Фото лица героя (автоподхват IMG_9466.jpeg или выбор через кнопку 📷) ---
+      const heroFaceImg = new Image();
+      let heroFaceReady = false;
+
+      heroFaceImg.onload = () => {
+        if (heroFaceImg.naturalWidth > 0 && heroFaceImg.naturalHeight > 0) {
+          heroFaceReady = true;
+        }
+      };
+      heroFaceImg.src = 'IMG_9466.jpeg';
+
+      faceBtn.addEventListener('click', () => {
+        faceFileInput.click();
+      });
+
+      faceFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          heroFaceReady = false;
+          heroFaceImg.src = String(ev.target.result || '');
+          showBanner('Лицо героя обновлено');
+        };
+        reader.readAsDataURL(file);
+        faceFileInput.value = '';
+      });
+
+      // --- Звук (Web Audio API) ---
       let audioCtx = null;
       let soundEnabled = true;
       let musicEnabled = true;
@@ -1092,6 +1126,124 @@
         }
       });
 
+      // --- Голова и лицо героя ---
+      function drawHeroHead(dir, isHurt) {
+        ctx.save();
+        ctx.translate(0, -25);
+
+        const r = 18;
+
+        // Объёмная русая причёска за головой и по бокам
+        ctx.fillStyle = '#6f4b30';
+        ctx.beginPath();
+        ctx.arc(0, -1, r + 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Медальон лица с реальным фото (если загружено)
+        if (heroFaceReady) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.clip();
+
+          // Слегка сдвигаем кадр в сторону взгляда и центрируем на лице
+          const iw = heroFaceImg.naturalWidth;
+          const ih = heroFaceImg.naturalHeight;
+          const cropSize = Math.min(iw, ih) * 0.44;
+          const cx = iw * (0.5 + dir * 0.03);
+          const cy = ih * 0.52;
+          const sx = Math.max(0, Math.min(iw - cropSize, cx - cropSize * 0.5));
+          const sy = Math.max(0, Math.min(ih - cropSize, cy - cropSize * 0.5));
+
+          ctx.drawImage(heroFaceImg, sx, sy, cropSize, cropSize, -r, -r, r * 2, r * 2);
+
+          if (isHurt) {
+            ctx.fillStyle = 'rgba(255, 65, 80, 0.42)';
+            ctx.fillRect(-r, -r, r * 2, r * 2);
+          }
+
+          ctx.restore();
+
+          // Чёлка поверх верхнего края фото для цельности причёски
+          ctx.fillStyle = '#7d5436';
+          ctx.beginPath();
+          ctx.arc(0, 0, r + 1.5, Math.PI * 1.08, Math.PI * 1.92);
+          ctx.quadraticCurveTo(dir * 6, -r * 0.32, -r - 1.5, -r * 0.25);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          // Детализированное лицо по чертам с фото, пока файл фото не подгружен
+          ctx.fillStyle = isHurt ? '#ff8a93' : '#ecc09d';
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Русая чёлка и пряди
+          ctx.fillStyle = '#7d5436';
+          ctx.beginPath();
+          ctx.moveTo(-r - 2, -2);
+          ctx.quadraticCurveTo(-r - 3, -r - 4, 0, -r - 3);
+          ctx.quadraticCurveTo(r + 3, -r - 4, r + 2, -2);
+          ctx.lineTo(r - 2, -4);
+          ctx.lineTo(8, -9);
+          ctx.lineTo(1, -5);
+          ctx.lineTo(-7, -10);
+          ctx.lineTo(-r + 2, -4);
+          ctx.closePath();
+          ctx.fill();
+
+          // Брови
+          ctx.strokeStyle = '#5c3c24';
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-9, -4);
+          ctx.lineTo(-3, -5.2);
+          ctx.moveTo(3, -5.2);
+          ctx.lineTo(9, -4);
+          ctx.stroke();
+
+          // Глаза
+          ctx.fillStyle = '#241c18';
+          ctx.beginPath();
+          ctx.arc(-5.5, -1.5, 2.1, 0, Math.PI * 2);
+          ctx.arc(5.5, -1.5, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Лёгкая тень скул / носа
+          ctx.strokeStyle = 'rgba(130, 82, 54, 0.45)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(0, -2);
+          ctx.lineTo(-1.2, 3.2);
+          ctx.lineTo(1.6, 3.8);
+          ctx.stroke();
+
+          // Улыбка с зубами
+          ctx.fillStyle = '#fff8f2';
+          ctx.beginPath();
+          ctx.arc(0, 6.2, 6.2, 0.15, Math.PI - 0.15);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.strokeStyle = '#7d413b';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, 6.2, 6.2, 0.15, Math.PI - 0.15);
+          ctx.stroke();
+        }
+
+        // Тонкая рамка вокруг головы
+        ctx.strokeStyle = isHurt ? '#ff5964' : 'rgba(255, 255, 255, 0.28)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // --- Полная отрисовка героя ---
       function drawHero(p) {
         ctx.save();
         ctx.translate(p.x, p.y);
@@ -1110,6 +1262,7 @@
         const lift = p.armAnim > 0 ? Math.sin(p.armAnim * Math.PI) : 0;
         const stride = Math.sin(p.walkPhase) * 6;
 
+        // Дальняя рука
         ctx.save();
         ctx.translate(-dir * 13, 3);
         ctx.rotate(-dir * 0.2);
@@ -1119,6 +1272,7 @@
         ctx.fill();
         ctx.restore();
 
+        // Тёмные штаны и ноги
         ctx.fillStyle = '#151821';
         ctx.beginPath();
         ctx.roundRect(-14, 10, 11, 22, 4);
@@ -1131,6 +1285,7 @@
         ctx.ellipse(8.5 - stride * 0.5, 32, 6, 3.5, 0, 0, Math.PI * 2);
         ctx.fill();
 
+        // Чёрное худи
         ctx.fillStyle = isHurt ? '#b53b46' : '#191d27';
         ctx.beginPath();
         ctx.roundRect(-18, -12, 36, 25, 9);
@@ -1147,46 +1302,10 @@
         ctx.roundRect(-11, 2, 22, 9, 4);
         ctx.stroke();
 
-        ctx.save();
-        ctx.translate(0, -24);
+        // Голова с лицом
+        drawHeroHead(dir, isHurt);
 
-        ctx.fillStyle = '#7c5536';
-        ctx.beginPath();
-        ctx.roundRect(-17, -15, 34, 19, 9);
-        ctx.fill();
-
-        ctx.fillStyle = isHurt ? '#ff8a93' : '#eab993';
-        ctx.beginPath();
-        ctx.roundRect(-12, -11, 24, 21, 8);
-        ctx.fill();
-
-        ctx.fillStyle = '#8e6340';
-        ctx.beginPath();
-        ctx.moveTo(-14, -12);
-        ctx.lineTo(14, -12);
-        ctx.lineTo(14, 1);
-        ctx.lineTo(9, -4);
-        ctx.lineTo(2, -7);
-        ctx.lineTo(-5, -3);
-        ctx.lineTo(-14, -1);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#1c1917';
-        ctx.beginPath();
-        ctx.arc(-4.5 + dir * 2, -1, 2, 0, Math.PI * 2);
-        ctx.arc(4.5 + dir * 2, -1, 2, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = '#6e3b35';
-        ctx.lineWidth = 2;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.arc(dir * 1.5, 3.5, 5.5, 0.2, Math.PI - 0.2);
-        ctx.stroke();
-
-        ctx.restore();
-
+        // Ударная рука (поднимается и бьёт вперёд)
         ctx.save();
         ctx.translate(dir * 14, -3);
         const restAngle = dir === 1 ? 0.3 : Math.PI - 0.3;
@@ -1199,7 +1318,7 @@
         ctx.roundRect(-3, -6, 22 + lift * 10, 12, 6);
         ctx.fill();
 
-        ctx.fillStyle = isHurt ? '#ff8a93' : '#eab993';
+        ctx.fillStyle = isHurt ? '#ff8a93' : '#ecc09d';
         ctx.beginPath();
         ctx.arc(20 + lift * 10, 0, 7.5, 0, Math.PI * 2);
         ctx.fill();
