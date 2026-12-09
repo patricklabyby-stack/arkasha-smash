@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Накорми Аркашу</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none}
+html,body{
+  margin:0;
+  padding:0;
+  width:100%;
+  height:100dvh;
+  overflow:hidden;
+  background:#152232;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.game-shell{
+  position:relative;
+  width:100%;
+  height:100%;
+  max-width:540px;
+  max-height:960px;
+  overflow:hidden;
+  background:#5dc8f2;
+  box-shadow:0 16px 48px rgba(0,0,0,.55);
+}
+canvas{
+  width:100%;
+  height:100%;
+  display:block;
+  touch-action:none;
+}
+
+.hud{
+  position:absolute;
+  top:max(12px, env(safe-area-inset-top));
+  left:12px;
+  right:12px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  z-index:5;
+  pointer-events:none;
+}
+.hud-group{
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.meter-box{
+  background:rgba(16,32,52,.78);
+  border:2px solid #fff;
+  border-radius:999px;
+  padding:5px 12px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  color:#fff;
+  font-weight:900;
+  font-size:14px;
+  box-shadow:0 4px 12px rgba(0,0,0,.28);
+}
+.bar-track{
+  width:92px;
+  height:12px;
+  background:rgba(255,255,255,.22);
+  border-radius:999px;
+  overflow:hidden;
+}
+.bar-fill{
+  height:100%;
+  width:65%;
+  background:linear-gradient(90deg,#ffca28,#66bb6a);
+  border-radius:999px;
+  transition:width .2s ease;
+}
+.hud-btn{
+  pointer-events:auto;
+  border:2px solid #fff;
+  border-radius:999px;
+  padding:7px 13px;
+  background:linear-gradient(#66bb6a,#2e7d32);
+  color:#fff;
+  font-weight:900;
+  font-size:13px;
+  cursor:pointer;
+  box-shadow:0 4px 12px rgba(0,0,0,.3);
+}
+.hud-btn:active{transform:scale(.95)}
+.hud-btn.menu{
+  background:linear-gradient(#ffa726,#ef6c00);
+}
+
+.fridge-drawer{
+  position:absolute;
+  left:12px;
+  right:12px;
+  bottom:14px;
+  background:rgba(17,34,54,.94);
+  border:2px solid #81d4fa;
+  border-radius:22px;
+  padding:14px;
+  color:#fff;
+  z-index:10;
+  display:none;
+  box-shadow:0 12px 32px rgba(0,0,0,.55);
+}
+.fridge-drawer.open{display:block}
+.drawer-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:10px;
+}
+.drawer-title{
+  font-size:16px;
+  font-weight:900;
+  color:#ffe082;
+}
+.close-btn{
+  border:none;
+  background:rgba(255,255,255,.16);
+  color:#fff;
+  border-radius:10px;
+  padding:5px 10px;
+  font-weight:800;
+  cursor:pointer;
+}
+.food-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+}
+.food-card{
+  background:rgba(255,255,255,.1);
+  border:2px solid rgba(255,255,255,.25);
+  border-radius:14px;
+  padding:8px 6px;
+  text-align:center;
+  cursor:pointer;
+  color:#fff;
+}
+.food-card:active{transform:scale(.96)}
+.food-card .ico{font-size:26px;line-height:1.1}
+.food-card .nm{font-size:12px;font-weight:800;margin-top:3px}
+.food-card .st{font-size:11px;color:#ffd54f;font-weight:700}
+.refill-all{
+  margin-top:10px;
+  width:100%;
+  border:2px solid #fff3c4;
+  border-radius:14px;
+  padding:10px;
+  background:linear-gradient(#ffca28,#f57c00);
+  color:#2b1500;
+  font-weight:900;
+  font-size:14px;
+  cursor:pointer;
+}
+
+.start-overlay{
+  position:absolute;
+  inset:0;
+  background:linear-gradient(180deg, rgba(16,32,54,.65), rgba(16,32,54,.88));
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  padding:24px;
+  color:#fff;
+  z-index:15;
+}
+.start-overlay.hide{display:none}
+.title-badge{
+  background:rgba(255,213,79,.2);
+  border:1px solid #ffd54f;
+  color:#ffe082;
+  padding:4px 14px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:800;
+  letter-spacing:1px;
+  text-transform:uppercase;
+}
+.start-title{
+  margin:10px 0 8px;
+  font-size:36px;
+  font-weight:900;
+  color:#ffd54f;
+  text-shadow:0 4px 0 #7a3e00;
+}
+.start-desc{
+  max-width:340px;
+  font-size:15px;
+  line-height:1.4;
+  color:#f5f9ff;
+  margin:0 0 20px;
+}
+.play-btn{
+  border:2px solid #fff3c4;
+  border-radius:18px;
+  padding:13px 32px;
+  background:linear-gradient(#66bb6a,#2e7d32);
+  color:#fff;
+  font-size:18px;
+  font-weight:900;
+  cursor:pointer;
+  box-shadow:0 8px 20px rgba(0,0,0,.4);
+}
+.play-btn:active{transform:scale(.96)}
+</style>
+</head>
+<body oncontextmenu="return false">
+<div class="game-shell">
+  <canvas id="c" width="540" height="960"></canvas>
+
+  <div class="hud">
+    <div class="hud-group">
+      <div class="meter-box">
+        <span>😋</span>
+        <div class="bar-track"><div class="bar-fill" id="hungerFill"></div></div>
+        <span id="hungerText">65%</span>
+      </div>
+      <div class="meter-box">
+        <span>🍽️ <span id="fedCount">0</span></span>
+      </div>
+    </div>
+    <div class="hud-group">
+      <button class="hud-btn" id="btnFridge">🧊 Холодильник</button>
+    </div>
+  </div>
+
+  <div class="fridge-drawer" id="fridgeDrawer">
+    <div class="drawer-head">
+      <div class="drawer-title">🧊 Холодильник (всё бесплатно!)</div>
+      <button class="close-btn" id="btnCloseDrawer">✕</button>
+    </div>
+    <div class="food-grid" id="foodGrid"></div>
+    <button class="refill-all" id="btnRefillAll">Пополнить все 3 тарелки (+3 порции)</button>
+  </div>
+
+  <div class="start-overlay" id="startOverlay">
+    <div class="title-badge">Без рекламы • Кухня Аркаши</div>
+    <h1 class="start-title">НАКОРМИ АРКАШУ</h1>
+    <p class="start-desc">
+      Нажимай на еду на тарелках или перетаскивай её прямо Аркаше, чтобы он вкусно поел! Пополняй запасы в холодильнике в любой момент.
+    </p>
+    <button class="play-btn" id="btnStart">Открыть кухню</button>
+  </div>
+</div>
+
+<script>
+const HERO_PHOTO_CANDIDATES = [
+  './152BF360-BCAB-44F7-8629-011394C3D566.png',
+  './85344828-310F-4175-AB43-D2FBC4763072.png',
+  './4A5796F3-AB22-4D89-A3C0-51FAF7408C54.png',
+  './arkasha.png'
+];
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d', { alpha: false });
+const W = canvas.width;
+const H = canvas.height;
+
+const hungerFillEl = document.getElementById('hungerFill');
+const hungerTextEl = document.getElementById('hungerText');
+const fedCountEl = document.getElementById('fedCount');
+const fridgeDrawer = document.getElementById('fridgeDrawer');
+const foodGrid = document.getElementById('foodGrid');
+
+let heroBustImg = null;
+function prepareHeroBust(rawImg) {
+  const cw = rawImg.naturalWidth;
+  const ch = rawImg.naturalHeight;
+  const sx = Math.floor(cw * 0.28);
+  const sy = Math.floor(ch * 0.16);
+  const sw = Math.floor(cw * 0.56);
+  const sh = Math.floor(ch * 0.44);
+
+  const off = document.createElement('canvas');
+  off.width = sw;
+  off.height = sh;
+  const octx = off.getContext('2d', { willReadFrequently: true });
+  octx.drawImage(rawImg, sx, sy, sw, sh, 0, 0, sw, sh);
+
+  const imgData = octx.getImageData(0, 0, sw, sh);
+  const d = imgData.data;
+  const visited = new Uint8Array(sw * sh);
+  const queue = [];
+
+  for (let x = 0; x < sw; x++) {
+    queue.push(x);
+    queue.push((sh - 1) * sw + x);
+  }
+  for (let y = 0; y < sh; y++) {
+    queue.push(y * sw);
+    queue.push(y * sw + (sw - 1));
+  }
+
+  const isWallOrWindow = (idx) => {
+    const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+    const isBlueWall = b > r + 25 && b > 140;
+    const isGreenOutside = g > r + 18 && g > b + 15 && g > 110;
+    const isBrightWindow = r > 225 && g > 225 && b > 205;
+    const isYellowFrame = r > 205 && g > 165 && b < 110;
+    return isBlueWall || isGreenOutside || isBrightWindow || isYellowFrame;
+  };
+
+  while (queue.length) {
+    const p = queue.pop();
+    if (visited[p]) continue;
+    visited[p] = 1;
+    const idx = p * 4;
+    if (isWallOrWindow(idx)) {
+      d[idx + 3] = 0;
+      const x = p % sw;
+      const y = (p - x) / sw;
+      if (x > 0) queue.push(p - 1);
+      if (x < sw - 1) queue.push(p + 1);
+      if (y > 0) queue.push(p - sw);
+      if (y < sh - 1) queue.push(p + sw);
+    }
+  }
+
+  octx.putImageData(imgData, 0, 0);
+  const res = new Image();
+  res.src = off.toDataURL('image/png');
+  heroBustImg = res;
+}
+
+function loadHeroPhoto(idx = 0) {
+  if (idx >= HERO_PHOTO_CANDIDATES.length) return;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => prepareHeroBust(img);
+  img.onerror = () => loadHeroPhoto(idx + 1);
+  img.src = HERO_PHOTO_CANDIDATES[idx];
+}
+loadHeroPhoto();
+
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+}
+
+function playBiteSound(reaction = 'happy') {
+  ensureAudio();
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  const now = audioCtx.currentTime;
+
+  if (reaction === 'spicy') {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.linearRampToValueAtTime(640, now + 0.25);
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.31);
+    return;
+  }
+
+  if (reaction === 'fizz') {
+    for (let i = 0; i < 4; i++) {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(480 + i * 160, now + i * 0.06);
+      g.gain.setValueAtTime(0.09, now + i * 0.06);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.08);
+      osc.connect(g);
+      g.connect(audioCtx.destination);
+      osc.start(now + i * 0.06);
+      osc.stop(now + i * 0.06 + 0.09);
+    }
+    return;
+  }
+
+  for (let i = 0; i < 3; i++) {
+    const t = now + i * 0.13;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(240 + i * 55, t);
+    osc.frequency.exponentialRampToValueAtTime(140, t + 0.09);
+    g.gain.setValueAtTime(0.14, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 0.11);
+  }
+}
+
+const FOOD_CATALOG = [
+  { id: 'combo', name: 'Комбо-бокс', emoji: '🍔', hunger: 24, reaction: 'happy', phrase: 'Ммм, бургер и кольца!' },
+  { id: 'strawberry', name: 'Клубника', emoji: '🍓', hunger: 12, reaction: 'happy', phrase: 'Сладкая!' },
+  { id: 'fries', name: 'Картошка фри', emoji: '🍟', hunger: 18, reaction: 'happy', phrase: 'Хрустящая!' },
+  { id: 'pizza', name: 'Пицца', emoji: '🍕', hunger: 22, reaction: 'happy', phrase: 'Горячая пицца!' },
+  { id: 'sushi', name: 'Суши', emoji: '🍣', hunger: 16, reaction: 'happy', phrase: 'Свежак!' },
+  { id: 'icecream', name: 'Мороженое', emoji: '🍦', hunger: 14, reaction: 'happy', phrase: 'Освежает!' },
+  { id: 'chili', name: 'Острый перец', emoji: '🌶️', hunger: 15, reaction: 'spicy', phrase: 'ОГОНЬ!! 🔥' },
+  { id: 'cola', name: 'Кола', emoji: '🥤', hunger: 10, reaction: 'fizz', phrase: 'Буль-буль! Ик!' },
+  { id: 'cake', name: 'Тортик', emoji: '🍰', hunger: 20, reaction: 'happy', phrase: 'Вкуснятина!' }
+];
+
+const state = {
+  hunger: 65,
+  fedCount: 0,
+  chewTimer: 0,
+  reaction: 'idle',
+  reactionTimer: 0,
+  speechText: '',
+  speechTimer: 0,
+  mouthOpen: 0,
+  fridgeOpenAnim: 0,
+  plates: [
+    { x: 112, y: 552, foodId: 'combo', count: 3, scale: 1 },
+    { x: 272, y: 552, foodId: 'strawberry', count: 3, scale: 1 },
+    { x: 432, y: 552, foodId: 'fries', count: 3, scale: 1 }
+  ],
+  dragging: null,
+  flyingFood: null,
+  particles: []
+};
+
+const MOUTH_POS = { x: 278, y: 372 };
+
+function updateHud() {
+  const pct = Math.round(Math.max(0, Math.min(100, state.hunger)));
+  hungerFillEl.style.width = `${pct}%`;
+  hungerTextEl.textContent = `${pct}%`;
+  fedCountEl.textContent = String(state.fedCount);
+}
+
+function getFoodDef(id) {
+  return FOOD_CATALOG.find((f) => f.id === id) || FOOD_CATALOG[0];
+}
+
+function renderFridgeDrawer() {
+  foodGrid.innerHTML = '';
+  FOOD_CATALOG.forEach((food, idx) => {
+    const card = document.createElement('button');
+    card.className = 'food-card';
+    card.innerHTML = `
+      <div class="ico">${food.emoji}</div>
+      <div class="nm">${food.name}</div>
+      <div class="st">+${food.hunger}% сытости</div>
+    `;
+    card.addEventListener('click', () => {
+      ensureAudio();
+      const targetSlot = idx % state.plates.length;
+      state.plates[targetSlot].foodId = food.id;
+      state.plates[targetSlot].count = 3;
+      state.plates[targetSlot].scale = 1.2;
+      state.fridgeOpenAnim = 0.6;
+      fridgeDrawer.classList.remove('open');
+      state.speechText = `О, ${food.name.toLowerCase()}!`;
+      state.speechTimer = 1.6;
+    });
+    foodGrid.appendChild(card);
+  });
+}
+
+document.getElementById('btnFridge').addEventListener('click', () => {
+  ensureAudio();
+  renderFridgeDrawer();
+  fridgeDrawer.classList.toggle('open');
+  state.fridgeOpenAnim = 0.7;
+});
+
+document.getElementById('btnCloseDrawer').addEventListener('click', () => {
+  fridgeDrawer.classList.remove('open');
+});
+
+document.getElementById('btnRefillAll').addEventListener('click', () => {
+  ensureAudio();
+  state.plates.forEach((pl) => {
+    pl.count = 3;
+    pl.scale = 1.25;
+  });
+  state.fridgeOpenAnim = 0.8;
+  fridgeDrawer.classList.remove('open');
+  state.speechText = 'Стол снова полон!';
+  state.speechTimer = 1.8;
+});
+
+document.getElementById('btnStart').addEventListener('click', () => {
+  ensureAudio();
+  document.getElementById('startOverlay').classList.add('hide');
+  state.speechText = 'Привет! Чем угостишь?';
+  state.speechTimer = 2.4;
+});
+
+function spawnCrumbs(x, y, color = '#ffd54f') {
+  for (let i = 0; i < 12; i++) {
+    const a = (Math.PI * 2 * i) / 12 + Math.random() * 0.3;
+    const spd = 70 + Math.random() * 120;
+    state.particles.push({
+      x,
+      y,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd - 90,
+      size: 5 + Math.random() * 5,
+      color,
+      life: 0.65
+    });
+  }
+}
+
+function consumeFoodFromPlate(plateIdx) {
+  const pl = state.plates[plateIdx];
+  if (!pl || pl.count <= 0) {
+    state.speechText = 'Тарелка пуста — открой холодильник!';
+    state.speechTimer = 1.8;
+    return;
+  }
+
+  const food = getFoodDef(pl.foodId);
+  pl.count -= 1;
+  pl.scale = 0.85;
+
+  state.hunger = Math.min(100, state.hunger + food.hunger);
+  state.fedCount += 1;
+  state.chewTimer = 1.1;
+  state.reaction = food.reaction;
+  state.reactionTimer = 1.6;
+  state.speechText = food.phrase;
+  state.speechTimer = 2.0;
+
+  playBiteSound(food.reaction);
+  spawnCrumbs(
+    MOUTH_POS.x,
+    MOUTH_POS.y,
+    food.reaction === 'spicy' ? '#ff5252' : (food.reaction === 'fizz' ? '#80deea' : '#ffd54f')
+  );
+  updateHud();
+}
+
+function getCanvasPoint(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((clientX - rect.left) / rect.width) * W,
+    y: ((clientY - rect.top) / rect.height) * H
+  };
+}
+
+function findPlateAt(x, y) {
+  for (let i = 0; i < state.plates.length; i++) {
+    const pl = state.plates[i];
+    if (Math.hypot(x - pl.x, y - (pl.y - 12)) < 68) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  ensureAudio();
+  if (fridgeDrawer.classList.contains('open')) return;
+  const pt = getCanvasPoint(e.clientX, e.clientY);
+
+  if (pt.x < 155 && pt.y > 145 && pt.y < 520) {
+    fridgeDrawer.classList.add('open');
+    renderFridgeDrawer();
+    state.fridgeOpenAnim = 0.7;
+    return;
+  }
+
+  const idx = findPlateAt(pt.x, pt.y);
+  if (idx !== -1) {
+    const pl = state.plates[idx];
+    if (pl.count <= 0) {
+      fridgeDrawer.classList.add('open');
+      renderFridgeDrawer();
+      return;
+    }
+    state.dragging = {
+      plateIdx: idx,
+      foodId: pl.foodId,
+      startX: pl.x,
+      startY: pl.y - 18,
+      x: pt.x,
+      y: pt.y,
+      moved: false
+    };
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!state.dragging) return;
+  const pt = getCanvasPoint(e.clientX, e.clientY);
+  if (Math.hypot(pt.x - state.dragging.startX, pt.y - state.dragging.startY) > 14) {
+    state.dragging.moved = true;
+  }
+  state.dragging.x = pt.x;
+  state.dragging.y = pt.y;
+});
+
+canvas.addEventListener('pointerup', () => {
+  if (!state.dragging) return;
+  const d = state.dragging;
+  state.dragging = null;
+
+  const distToMouth = Math.hypot(d.x - MOUTH_POS.x, d.y - MOUTH_POS.y);
+  if (!d.moved) {
+    const pl = state.plates[d.plateIdx];
+    state.flyingFood = {
+      foodId: pl.foodId,
+      plateIdx: d.plateIdx,
+      sx: pl.x,
+      sy: pl.y - 20,
+      t: 0
+    };
+  } else if (distToMouth < 115) {
+    consumeFoodFromPlate(d.plateIdx);
+  }
+});
+
+function update(dt) {
+  state.hunger = Math.max(0, state.hunger - dt * 0.75);
+  if (Math.random() < dt * 2) updateHud();
+
+  if (state.chewTimer > 0) state.chewTimer = Math.max(0, state.chewTimer - dt);
+  if (state.reactionTimer > 0) {
+    state.reactionTimer = Math.max(0, state.reactionTimer - dt);
+    if (state.reactionTimer === 0) state.reaction = 'idle';
+  }
+  if (state.speechTimer > 0) state.speechTimer = Math.max(0, state.speechTimer - dt);
+  if (state.fridgeOpenAnim > 0) state.fridgeOpenAnim = Math.max(0, state.fridgeOpenAnim - dt);
+
+  for (const pl of state.plates) {
+    pl.scale += (1 - pl.scale) * Math.min(1, dt * 10);
+  }
+
+  let targetMouth = 0;
+  if (state.dragging) {
+    const dist = Math.hypot(state.dragging.x - MOUTH_POS.x, state.dragging.y - MOUTH_POS.y);
+    targetMouth = Math.max(0, Math.min(1, 1 - (dist - 50) / 180));
+  } else if (state.flyingFood) {
+    targetMouth = 0.95;
+  } else if (state.chewTimer > 0) {
+    targetMouth = 0.35 + Math.abs(Math.sin(state.chewTimer * 18)) * 0.55;
+  }
+  state.mouthOpen += (targetMouth - state.mouthOpen) * Math.min(1, dt * 14);
+
+  if (state.flyingFood) {
+    state.flyingFood.t += dt * 3.4;
+    if (state.flyingFood.t >= 1) {
+      const idx = state.flyingFood.plateIdx;
+      state.flyingFood = null;
+      consumeFoodFromPlate(idx);
+    }
+  }
+
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const pt = state.particles[i];
+    pt.vy += 420 * dt;
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) state.particles.splice(i, 1);
+  }
+}
+
+function drawKitchenBackground(nowSec) {
+  const wallGrad = ctx.createLinearGradient(0, 0, 0, 560);
+  wallGrad.addColorStop(0, '#5ac8f5');
+  wallGrad.addColorStop(1, '#8be0ff');
+  ctx.fillStyle = wallGrad;
+  ctx.fillRect(0, 0, W, 560);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  for (let row = 0; row < 6; row++) {
+    for (let col = 0; col < 7; col++) {
+      const tx = col * 86 + (row % 2) * 43;
+      const ty = 45 + row * 82;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty - 14);
+      ctx.lineTo(tx - 12, ty + 6);
+      ctx.lineTo(tx + 12, ty + 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Окно справа
+  const wx = 335, wy = 75, ww = 205, wh = 250;
+  ctx.fillStyle = '#c8f7c5';
+  ctx.fillRect(wx, wy, ww, wh);
+  ctx.fillStyle = '#81d4fa';
+  ctx.fillRect(wx, wy, ww, 135);
+
+  ctx.fillStyle = '#66bb6a';
+  ctx.beginPath();
+  ctx.arc(wx + 45, wy + 135, 58, 0, Math.PI * 2);
+  ctx.arc(wx + 125, wy + 120, 68, 0, Math.PI * 2);
+  ctx.arc(wx + 195, wy + 140, 52, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#e6b85c';
+  ctx.lineWidth = 12;
+  ctx.strokeRect(wx, wy, ww, wh);
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(wx + ww / 2, wy);
+  ctx.lineTo(wx + ww / 2, wy + wh);
+  ctx.moveTo(wx, wy + wh / 2);
+  ctx.lineTo(wx + ww, wy + wh / 2);
+  ctx.stroke();
+
+  // Подоконник и горшок с ростком
+  ctx.fillStyle = '#f5d076';
+  ctx.fillRect(wx - 12, wy + wh, ww + 24, 18);
+  ctx.fillStyle = '#e65100';
+  ctx.beginPath();
+  ctx.moveTo(432, wy + wh - 34);
+  ctx.lineTo(466, wy + wh - 34);
+  ctx.lineTo(460, wy + wh);
+  ctx.lineTo(438, wy + wh);
+  ctx.closePath();
+  ctx.fill();
+
+  const sway = Math.sin(nowSec * 3) * 3;
+  ctx.strokeStyle = '#2e7d32';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(449, wy + wh - 34);
+  ctx.quadraticCurveTo(449 + sway, wy + wh - 55, 452 + sway, wy + wh - 66);
+  ctx.stroke();
+  ctx.fillStyle = '#43a047';
+  ctx.beginPath();
+  ctx.ellipse(442 + sway, wy + wh - 58, 10, 6, -0.4, 0, Math.PI * 2);
+  ctx.ellipse(460 + sway, wy + wh - 64, 10, 6, 0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Зелёный холодильник слева
+  const fx = -14, fy = 78, fw = 158, fh = 455;
+  const fGrad = ctx.createLinearGradient(fx, fy, fx + fw, fy);
+  fGrad.addColorStop(0, '#2e7d32');
+  fGrad.addColorStop(0.55, '#66bb6a');
+  fGrad.addColorStop(1, '#388e3c');
+  ctx.fillStyle = fGrad;
+  ctx.beginPath();
+  ctx.roundRect(fx, fy, fw, fh, 26);
+  ctx.fill();
+
+  ctx.fillStyle = '#e0e0e0';
+  ctx.fillRect(fx, fy + 148, fw, 14);
+  ctx.fillRect(fx, fy + 174, fw, 14);
+
+  // Ручка холодильника и магнит-лапка
+  ctx.fillStyle = '#f5f5f5';
+  ctx.beginPath();
+  ctx.roundRect(fx + 22, fy + 220, 14, 72, 7);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffb300';
+  ctx.beginPath();
+  ctx.arc(108, fy + 242, 11, 0, Math.PI * 2);
+  ctx.arc(96, fy + 228, 5, 0, Math.PI * 2);
+  ctx.arc(108, fy + 224, 5, 0, Math.PI * 2);
+  ctx.arc(120, fy + 228, 5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawArkashaAtTable(nowSec) {
+  const breathe = Math.sin(nowSec * 3.2) * 3;
+  const chewBounce = state.chewTimer > 0 ? Math.sin(state.chewTimer * 24) * 5 : 0;
+  const cx = 282;
+  const baseY = 536 + breathe + chewBounce;
+
+  ctx.save();
+  ctx.translate(cx, baseY);
+
+  if (heroBustImg && heroBustImg.complete && heroBustImg.naturalWidth > 0) {
+    const drawW = 310;
+    const ratio = heroBustImg.naturalHeight / heroBustImg.naturalWidth;
+    const drawH = drawW * ratio;
+    ctx.drawImage(heroBustImg, -drawW / 2, -drawH + 14, drawW, drawH);
+  } else {
+    // Плечи и чёрная толстовка
+    ctx.fillStyle = '#1b1d22';
+    ctx.beginPath();
+    ctx.roundRect(-125, -135, 250, 145, 55);
+    ctx.fill();
+
+    // Капюшон
+    ctx.fillStyle = '#121317';
+    ctx.beginPath();
+    ctx.ellipse(0, -128, 66, 26, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Голова
+    ctx.fillStyle = '#f2be9b';
+    ctx.beginPath();
+    ctx.ellipse(0, -205, 62, 72, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Волосы
+    ctx.fillStyle = '#6d4c33';
+    ctx.beginPath();
+    ctx.arc(0, -225, 68, Math.PI * 0.92, Math.PI * 2.08);
+    ctx.fill();
+
+    // Глаза
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.ellipse(-22, -210, 11, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(22, -210, 11, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2b1d14';
+    ctx.beginPath();
+    ctx.arc(-22, -210, 5, 0, Math.PI * 2);
+    ctx.arc(22, -210, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Анимированный рот поверх портрета при открывании/жевании
+  if (state.mouthOpen > 0.08) {
+    const openH = 8 + state.mouthOpen * 22;
+    ctx.fillStyle = '#5c141c';
+    ctx.beginPath();
+    ctx.ellipse(-4, -162, 18, openH, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#d98a6c';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ff6f7d';
+    ctx.beginPath();
+    ctx.ellipse(-4, -162 + openH * 0.45, 11, openH * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Эффект острого перца
+  if (state.reaction === 'spicy') {
+    ctx.fillStyle = 'rgba(255, 61, 0, 0.28)';
+    ctx.beginPath();
+    ctx.arc(-4, -200, 74, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function drawTableAndPlates() {
+  // Ножка стола и пол
+  ctx.fillStyle = '#8d6e63';
+  ctx.fillRect(0, 860, W, 100);
+  ctx.fillStyle = '#607d8b';
+  ctx.fillRect(246, 860, 48, 100);
+
+  // Оранжевая скатерть с узором
+  const tableTop = 528;
+  const tableH = 342;
+  const tGrad = ctx.createLinearGradient(0, tableTop, 0, tableTop + tableH);
+  tGrad.addColorStop(0, '#ff6d00');
+  tGrad.addColorStop(0.25, '#e65100');
+  tGrad.addColorStop(1, '#bf360c');
+  ctx.fillStyle = tGrad;
+  ctx.fillRect(0, tableTop, W, tableH);
+
+  // Складки скатерти и геометрический узор
+  ctx.strokeStyle = 'rgba(255, 183, 77, 0.35)';
+  ctx.lineWidth = 6;
+  for (let row = 0; row < 2; row++) {
+    for (let col = 0; col < 5; col++) {
+      const bx = 26 + col * 108;
+      const by = 625 + row * 115;
+      ctx.strokeRect(bx, by, 68, 68);
+      ctx.strokeRect(bx + 20, by + 20, 28, 28);
+    }
+  }
+
+  // Тарелки с едой и бейджами порций (без рекламы)
+  for (let i = 0; i < state.plates.length; i++) {
+    const pl = state.plates[i];
+    const food = getFoodDef(pl.foodId);
+
+    ctx.save();
+    ctx.translate(pl.x, pl.y);
+    ctx.scale(pl.scale, pl.scale);
+
+    // Белая тарелка
+    ctx.fillStyle = '#cfd8dc';
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 72, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 70, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Блюдо на тарелке
+    if (pl.count > 0) {
+      ctx.font = '68px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(food.emoji, 0, -28);
+    } else {
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.font = '800 13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Пусто', 0, -14);
+    }
+
+    // Бейдж количества порций под тарелкой
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#111111';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.roundRect(-22, 24, 44, 34, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = pl.count > 0 ? '#111111' : '#d32f2f';
+    ctx.font = '900 21px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(pl.count > 0 ? String(pl.count) : '+', 0, 42);
+
+    ctx.restore();
+  }
+}
+
+function drawFloatingElements() {
+  // Облачко реплики Аркаши
+  if (state.speechTimer > 0 && state.speechText) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, state.speechTimer * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(145, 165, 270, 48, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 16px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(state.speechText, 280, 189);
+    ctx.restore();
+  }
+
+  // Летящая еда при нажатии на тарелку
+  if (state.flyingFood) {
+    const ff = state.flyingFood;
+    const food = getFoodDef(ff.foodId);
+    const t = ff.t;
+    const x = ff.sx + (MOUTH_POS.x - ff.sx) * t;
+    const y = ff.sy + (MOUTH_POS.y - ff.sy) * t - Math.sin(t * Math.PI) * 90;
+    ctx.font = '68px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(food.emoji, x, y);
+  }
+
+  // Перетаскиваемая пальцем/мышкой еда
+  if (state.dragging) {
+    const food = getFoodDef(state.dragging.foodId);
+    ctx.font = '76px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(food.emoji, state.dragging.x, state.dragging.y);
+  }
+
+  // Крошки и частицы
+  for (const pt of state.particles) {
+    ctx.globalAlpha = Math.max(0, pt.life / 0.65);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function render(nowSec) {
+  drawKitchenBackground(nowSec);
+  drawArkashaAtTable(nowSec);
+  drawTableAndPlates();
+  drawFloatingElements();
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  update(dt);
+  render(now / 1000);
+  requestAnimationFrame(loop);
+}
+
+updateHud();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
